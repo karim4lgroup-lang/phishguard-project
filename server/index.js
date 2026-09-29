@@ -1,4 +1,5 @@
 const express = require("express");
+const { parseText } = require("./modules/parser");
 
 const app = express();
 const PORT = 3000;
@@ -16,11 +17,13 @@ app.post("/api/analyze", (req, res) => {
     return res.status(400).json({ error: "Email text is required" });
   }
 
+  const parsed = parseText(emailText);
+
   res.json({
     score: 0,
     classification: "Safe",
     reasons: [],
-    length: emailText.length,
+    parsed: parsed,
   });
 });
 
