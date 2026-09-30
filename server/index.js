@@ -1,5 +1,6 @@
 const express = require("express");
 const multer = require("multer");
+const { analyzeSender } = require("./modules/senderAnalysis");
 const { parseText, parseEml } = require("./modules/parser");
 
 const app = express();
@@ -11,6 +12,19 @@ const upload = multer({
 });
 
 app.use(express.json());
+function analyzeEmail(parsed) {
+  const senderResult = analyzeSender(parsed.sender);
+
+  const score = Math.min(senderResult.points, 100);
+  const reasons = [...senderResult.reasons];
+
+  return {
+    score: score,
+    classification: "Not calculated yet",
+    reasons: reasons,
+    parsed: parsed,
+  };
+}
 
 app.get("/", (req, res) => {
   res.send("PhishGuard server is running");
@@ -25,12 +39,7 @@ app.post("/api/analyze", (req, res) => {
 
   const parsed = parseText(emailText);
 
-  res.json({
-    score: 0,
-    classification: "Safe",
-    reasons: [],
-    parsed: parsed,
-  });
+  res.json(analyzeEmail(parsed));
 });
 
 app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
@@ -45,12 +54,7 @@ app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
   try {
     const parsed = await parseEml(req.file.buffer);
 
-    res.json({
-      score: 0,
-      classification: "Safe",
-      reasons: [],
-      parsed: parsed,
-    });
+    res.json(analyzeEmail(parsed));
   } catch (error) {
     res.status(500).json({ error: "Could not read the email file" });
   }
