@@ -2,6 +2,7 @@ const express = require("express");
 const multer = require("multer");
 const { analyzeSender } = require("./modules/senderAnalysis");
 const { parseText, parseEml } = require("./modules/parser");
+const { analyzeText } = require("./modules/textAnalysis");
 
 const app = express();
 const PORT = 3000;
@@ -14,9 +15,11 @@ const upload = multer({
 app.use(express.json());
 function analyzeEmail(parsed) {
   const senderResult = analyzeSender(parsed.sender);
+  const textResult = analyzeText(parsed.subject, parsed.body);
 
-  const score = Math.min(senderResult.points, 100);
-  const reasons = [...senderResult.reasons];
+  const totalPoints = senderResult.points + textResult.points;
+  const score = Math.min(totalPoints, 100);
+  const reasons = [...senderResult.reasons, ...textResult.reasons];
 
   return {
     score: score,
