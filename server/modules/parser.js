@@ -1,7 +1,9 @@
+const { simpleParser } = require("mailparser");
+
 function extractUrls(text) {
   const urlRegex = /https?:\/\/[^\s"'<>]+/gi;
   const matches = text.match(urlRegex);
-  return matches ? matches : [];
+  return matches ? [...new Set(matches)] : [];
 }
 
 function extractHeader(text, name) {
@@ -20,4 +22,21 @@ function parseText(emailText) {
   };
 }
 
-module.exports = { parseText, extractUrls };
+async function parseEml(buffer) {
+  const mail = await simpleParser(buffer);
+  const body = mail.text || "";
+
+  return {
+    sender: mail.from ? mail.from.text : null,
+    subject: mail.subject || null,
+    body: body,
+    urls: extractUrls(body + " " + (mail.html || "")),
+    attachments: (mail.attachments || []).map((file) => ({
+      filename: file.filename,
+      contentType: file.contentType,
+      size: file.size,
+    })),
+  };
+}
+
+module.exports = { parseText, parseEml, extractUrls };

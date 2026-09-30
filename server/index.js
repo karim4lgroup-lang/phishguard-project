@@ -1,8 +1,14 @@
 const express = require("express");
-const { parseText } = require("./modules/parser");
+const multer = require("multer");
+const { parseText, parseEml } = require("./modules/parser");
 
 const app = express();
 const PORT = 3000;
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+});
 
 app.use(express.json());
 
@@ -25,6 +31,29 @@ app.post("/api/analyze", (req, res) => {
     reasons: [],
     parsed: parsed,
   });
+});
+
+app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ error: "Please upload an .eml file" });
+  }
+
+  if (!req.file.originalname.toLowerCase().endsWith(".eml")) {
+    return res.status(400).json({ error: "Only .eml files are allowed" });
+  }
+
+  try {
+    const parsed = await parseEml(req.file.buffer);
+
+    res.json({
+      score: 0,
+      classification: "Safe",
+      reasons: [],
+      parsed: parsed,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Could not read the email file" });
+  }
 });
 
 app.listen(PORT, () => {

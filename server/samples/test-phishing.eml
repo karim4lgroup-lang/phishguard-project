@@ -1,0 +1,22 @@
+From: "PayPal Support" <security@random-mail.com>
+To: user@example.com
+Subject: Your account has been suspended
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="BOUNDARY123"
+
+--BOUNDARY123
+Content-Type: text/plain; charset="utf-8"
+
+Dear customer,
+Your account will be suspended within 24 hours.
+Click here to verify: http://paypa1-secure.com/login
+Or use this link: https://bit.ly/verify-now
+
+--BOUNDARY123
+Content-Type: application/octet-stream; name="invoice.exe"
+Content-Disposition: attachment; filename="invoice.exe"
+Content-Transfer-Encoding: base64
+
+SGVsbG8gd29ybGQ=
+
+--BOUNDARY123--
