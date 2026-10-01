@@ -63,4 +63,4 @@ function analyzeSender(senderText) {
   return result;
 }
 
-module.exports = { analyzeSender, parseSender };
+module.exports = { analyzeSender, parseSender, BRANDS };

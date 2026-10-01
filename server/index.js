@@ -3,6 +3,7 @@ const multer = require("multer");
 const { analyzeSender } = require("./modules/senderAnalysis");
 const { parseText, parseEml } = require("./modules/parser");
 const { analyzeText } = require("./modules/textAnalysis");
+const { analyzeUrls } = require("./modules/urlInspection");
 
 const app = express();
 const PORT = 3000;
@@ -16,11 +17,11 @@ app.use(express.json());
 function analyzeEmail(parsed) {
   const senderResult = analyzeSender(parsed.sender);
   const textResult = analyzeText(parsed.subject, parsed.body);
+    const urlResult = analyzeUrls(parsed.urls);
 
-  const totalPoints = senderResult.points + textResult.points;
+    const totalPoints = senderResult.points + textResult.points + urlResult.points;
   const score = Math.min(totalPoints, 100);
-  const reasons = [...senderResult.reasons, ...textResult.reasons];
-
+    const reasons = [...senderResult.reasons, ...textResult.reasons, ...urlResult.reasons];
   return {
     score: score,
     classification: "Not calculated yet",
