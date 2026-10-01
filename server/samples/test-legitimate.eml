@@ -1,0 +1,15 @@
+From: "PayPal" <service@paypal.com>
+To: user@example.com
+Subject: Receipt for your payment to Ahmed Hassan
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Hello Karim,
+
+You sent a payment of $20.00 USD to Ahmed Hassan.
+It may take a few minutes for this transaction to appear in your account.
+
+You can see the details of this transaction here: https://www.paypal.com/myaccount/activity
+
+Thanks,
+PayPal
