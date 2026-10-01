@@ -5,6 +5,8 @@ const { parseText, parseEml } = require("./modules/parser");
 const { analyzeText } = require("./modules/textAnalysis");
 const { analyzeUrls } = require("./modules/urlInspection");
 const { analyzeAttachments } = require("./modules/attachmentCheck");
+const { classify, getRecommendations } = require("./modules/riskScoring");
+
 
 const app = express();
 const PORT = 3000;
@@ -24,10 +26,13 @@ function analyzeEmail(parsed) {
       const totalPoints = senderResult.points + textResult.points + urlResult.points + attachmentResult.points;
   const score = Math.min(totalPoints, 100);
       const reasons = [...senderResult.reasons, ...textResult.reasons, ...urlResult.reasons, ...attachmentResult.reasons];
+   const classification = classify(score);
+
   return {
     score: score,
-    classification: "Not calculated yet",
+    classification: classification,
     reasons: reasons,
+    recommendations: getRecommendations(classification),
     parsed: parsed,
   };
 }
