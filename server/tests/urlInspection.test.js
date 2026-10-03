@@ -20,7 +20,7 @@ describe("analyzeUrls", () => {
   test("detects typosquatting", () => {
     const result = analyzeUrls(["http://paypa1-secure.com/login"]);
     expect(result.points).toBe(20);
-    expect(result.reasons[0]).toContain("typosquatting");
+    expect(result.reasons[0].en).toContain("typosquatting");
   });
 
   test("detects a fake domain that contains the brand name", () => {

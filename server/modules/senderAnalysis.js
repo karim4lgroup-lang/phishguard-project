@@ -45,9 +45,10 @@ function analyzeSender(senderText) {
   for (const brand in BRANDS) {
     if (nameLower.includes(brand) && !isOfficialDomain(sender.domain, BRANDS[brand])) {
       result.points += 25;
-      result.reasons.push(
-        `The sender claims to be "${sender.displayName}", but the email comes from "${sender.domain}", which is not an official ${brand} domain.`
-      );
+      result.reasons.push({
+        en: `The sender claims to be "${sender.displayName}", but the email comes from "${sender.domain}", which is not an official ${brand} domain.`,
+        ar: `المرسل يدّعي أنه "${sender.displayName}"، لكن الإيميل قادم من "${sender.domain}"، وهذا ليس نطاقًا رسميًا لشركة ${brand}.`,
+      });
       break;
     }
   }
@@ -55,9 +56,10 @@ function analyzeSender(senderText) {
   const emailInName = sender.displayName.match(/[\w.+-]+@[\w-]+\.[\w.]+/);
   if (emailInName && emailInName[0].toLowerCase() !== sender.email) {
     result.points += 20;
-    result.reasons.push(
-      `The sender name shows "${emailInName[0]}", but the real address is "${sender.email}".`
-    );
+    result.reasons.push({
+      en: `The sender name shows "${emailInName[0]}", but the real address is "${sender.email}".`,
+      ar: `اسم المرسل يُظهر العنوان "${emailInName[0]}"، لكن العنوان الحقيقي هو "${sender.email}".`,
+    });
   }
 
   return result;

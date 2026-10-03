@@ -79,22 +79,34 @@ function analyzeUrls(urls) {
 
   if (shortened.length > 0) {
     result.points += 15;
-    result.reasons.push(`The email contains shortened links that hide the real destination: ${shortened.join(", ")}.`);
+    result.reasons.push({
+      en: `The email contains shortened links that hide the real destination: ${shortened.join(", ")}.`,
+      ar: `الإيميل يحتوي على روابط مختصرة تُخفي وجهتها الحقيقية: ${shortened.join(", ")}.`,
+    });
   }
 
   if (ipBased.length > 0) {
     result.points += 15;
-    result.reasons.push(`The email contains links that use a number address (IP) instead of a website name: ${ipBased.join(", ")}.`);
+    result.reasons.push({
+      en: `The email contains links that use a number address (IP) instead of a website name: ${ipBased.join(", ")}.`,
+      ar: `الإيميل يحتوي على روابط تستخدم عنوانًا رقميًا (IP) بدلًا من اسم موقع: ${ipBased.join(", ")}.`,
+    });
   }
 
   if (typosquat) {
     result.points += 20;
-    result.reasons.push(`The link "${typosquat.url}" looks like ${typosquat.brand} but is spelled differently ("${typosquat.word}"). This trick is called typosquatting.`);
+    result.reasons.push({
+      en: `The link "${typosquat.url}" looks like ${typosquat.brand} but is spelled differently ("${typosquat.word}"). This trick is called typosquatting.`,
+      ar: `الرابط "${typosquat.url}" يشبه ${typosquat.brand} لكنه مكتوب بشكل مختلف ("${typosquat.word}"). هذه الحيلة اسمها انتحال النطاق (Typosquatting).`,
+    });
   }
 
   if (impersonation) {
     result.points += 20;
-    result.reasons.push(`The link "${impersonation.url}" uses the name ${impersonation.brand} but does not belong to the official ${impersonation.brand} website.`);
+    result.reasons.push({
+      en: `The link "${impersonation.url}" uses the name ${impersonation.brand} but does not belong to the official ${impersonation.brand} website.`,
+      ar: `الرابط "${impersonation.url}" يستخدم اسم ${impersonation.brand} لكنه لا ينتمي للموقع الرسمي لـ ${impersonation.brand}.`,
+    });
   }
 
   return result;

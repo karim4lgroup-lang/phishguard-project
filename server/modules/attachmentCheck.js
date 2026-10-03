@@ -27,12 +27,18 @@ function analyzeAttachments(attachments) {
 
   if (risky.length > 0) {
     result.points += 20;
-    result.reasons.push(`The email has attachments that can run programs on your device: ${risky.join(", ")}. Do not open them.`);
+    result.reasons.push({
+      en: `The email has attachments that can run programs on your device: ${risky.join(", ")}. Do not open them.`,
+      ar: `الإيميل يحتوي على مرفقات يمكنها تشغيل برامج على جهازك: ${risky.join(", ")}. لا تفتحها.`,
+    });
   }
 
   if (doubleExtension) {
     result.points += 10;
-    result.reasons.push(`The file "${doubleExtension}" pretends to be a normal document but is actually a program (double extension trick).`);
+    result.reasons.push({
+      en: `The file "${doubleExtension}" pretends to be a normal document but is actually a program (double extension trick).`,
+      ar: `الملف "${doubleExtension}" يتظاهر بأنه مستند عادي لكنه في الحقيقة برنامج (حيلة الامتداد المزدوج).`,
+    });
   }
 
   return result;
