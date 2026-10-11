@@ -1,11 +1,14 @@
 const path = require("path");
+require("dotenv").config({ path: path.join(__dirname, ".env") });
+
 const express = require("express");
 const multer = require("multer");
-const { analyzeSender } = require("./modules/senderAnalysis");
 const { parseText, parseEml } = require("./modules/parser");
+const { analyzeSender } = require("./modules/senderAnalysis");
 const { analyzeText } = require("./modules/textAnalysis");
 const { analyzeUrls } = require("./modules/urlInspection");
 const { analyzeAttachments } = require("./modules/attachmentCheck");
+const { checkSafeBrowsing } = require("./modules/safeBrowsing");
 const { classify, getRecommendations } = require("./modules/riskScoring");
 
 const app = express();
@@ -18,24 +21,18 @@ const upload = multer({
 
 app.use(express.json());
 
-function analyzeEmail(parsed) {
-  const senderResult = analyzeSender(parsed.sender);
-  const textResult = analyzeText(parsed.subject, parsed.body);
-  const urlResult = analyzeUrls(parsed.urls);
-  const attachmentResult = analyzeAttachments(parsed.attachments);
-
-  const totalPoints =
-    senderResult.points +
-    textResult.points +
-    urlResult.points +
-    attachmentResult.points;
-  const score = Math.min(totalPoints, 100);
-  const reasons = [
-    ...senderResult.reasons,
-    ...textResult.reasons,
-    ...urlResult.reasons,
-    ...attachmentResult.reasons,
+async function analyzeEmail(parsed) {
+  const results = [
+    analyzeSender(parsed.sender),
+    analyzeText(parsed.subject, parsed.body),
+    analyzeUrls(parsed.urls),
+    analyzeAttachments(parsed.attachments),
+    await checkSafeBrowsing(parsed.urls),
   ];
+
+  const totalPoints = results.reduce((sum, result) => sum + result.points, 0);
+  const score = Math.min(totalPoints, 100);
+  const reasons = results.flatMap((result) => result.reasons);
   const classification = classify(score);
 
   return {
@@ -51,9 +48,7 @@ app.get("/api/health", (req, res) => {
   res.json({ status: "PhishGuard server is running" });
 });
 
-app.use(express.static(path.join(__dirname, "../client/dist")));
-
-app.post("/api/analyze", (req, res) => {
+app.post("/api/analyze", async (req, res) => {
   const { emailText } = req.body;
 
   if (!emailText) {
@@ -61,8 +56,7 @@ app.post("/api/analyze", (req, res) => {
   }
 
   const parsed = parseText(emailText);
-
-  res.json(analyzeEmail(parsed));
+  res.json(await analyzeEmail(parsed));
 });
 
 app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
@@ -76,15 +70,10 @@ app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
 
   try {
     const parsed = await parseEml(req.file.buffer);
-
-    res.json(analyzeEmail(parsed));
+    res.json(await analyzeEmail(parsed));
   } catch (error) {
     res.status(500).json({ error: "Could not read the email file" });
   }
-});
-
-app.use((req, res) => {
-  res.sendFile(path.join(__dirname, "../client/dist/index.html"));
 });
 
 app.listen(PORT, () => {
