@@ -3,13 +3,10 @@ require("dotenv").config({ path: path.join(__dirname, ".env") });
 
 const express = require("express");
 const multer = require("multer");
+const mongoose = require("mongoose");
+const Analysis = require("./models/Analysis");
 const { parseText, parseEml } = require("./modules/parser");
-const { analyzeSender } = require("./modules/senderAnalysis");
-const { analyzeText } = require("./modules/textAnalysis");
-const { analyzeUrls } = require("./modules/urlInspection");
-const { analyzeAttachments } = require("./modules/attachmentCheck");
-const { checkSafeBrowsing } = require("./modules/safeBrowsing");
-const { classify, getRecommendations } = require("./modules/riskScoring");
+const { analyzeEmail } = require("./modules/analyzer");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -21,31 +18,34 @@ const upload = multer({
 
 app.use(express.json());
 
-async function analyzeEmail(parsed) {
-  const results = [
-    analyzeSender(parsed.sender),
-    analyzeText(parsed.subject, parsed.body),
-    analyzeUrls(parsed.urls),
-    analyzeAttachments(parsed.attachments),
-    await checkSafeBrowsing(parsed.urls),
-  ];
+function isDatabaseReady() {
+  return mongoose.connection.readyState === 1;
+}
 
-  const totalPoints = results.reduce((sum, result) => sum + result.points, 0);
-  const score = Math.min(totalPoints, 100);
-  const reasons = results.flatMap((result) => result.reasons);
-  const classification = classify(score);
+// Saves only the result of an analysis, never the email itself.
+// If the database is down, the user still gets their result.
+async function saveAnalysis(result, inputType) {
+  if (!isDatabaseReady()) return;
 
-  return {
-    score: score,
-    classification: classification,
-    reasons: reasons,
-    recommendations: getRecommendations(classification),
-    parsed: parsed,
-  };
+  try {
+    await Analysis.create({
+      score: result.score,
+      classification: result.classification,
+      reasons: result.reasons,
+      inputType: inputType,
+      urlCount: result.parsed.urls.length,
+      attachmentCount: result.parsed.attachments.length,
+    });
+  } catch (error) {
+    console.error("Could not save analysis:", error.message);
+  }
 }
 
 app.get("/api/health", (req, res) => {
-  res.json({ status: "PhishGuard server is running" });
+  res.json({
+    status: "PhishGuard server is running",
+    database: isDatabaseReady() ? "connected" : "not connected",
+  });
 });
 
 app.post("/api/analyze", async (req, res) => {
@@ -56,7 +56,9 @@ app.post("/api/analyze", async (req, res) => {
   }
 
   const parsed = parseText(emailText);
-  res.json(await analyzeEmail(parsed));
+  const result = await analyzeEmail(parsed);
+  await saveAnalysis(result, "text");
+  res.json(result);
 });
 
 app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
@@ -70,11 +72,39 @@ app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
 
   try {
     const parsed = await parseEml(req.file.buffer);
-    res.json(await analyzeEmail(parsed));
+    const result = await analyzeEmail(parsed);
+    await saveAnalysis(result, "file");
+    res.json(result);
   } catch (error) {
     res.status(500).json({ error: "Could not read the email file" });
   }
 });
+
+app.get("/api/history", async (req, res) => {
+  if (!isDatabaseReady()) {
+    return res.status(503).json({ error: "History is not available right now" });
+  }
+
+  try {
+    const items = await Analysis.find().sort({ createdAt: -1 }).limit(50).lean();
+    res.json(items);
+  } catch (error) {
+    res.status(500).json({ error: "Could not load history" });
+  }
+});
+
+if (process.env.MONGODB_URI) {
+  // Many home routers cannot answer the DNS lookup that a mongodb+srv:// link
+  // needs (an SRV record), so ask public DNS servers for it instead.
+  require("dns").setServers(["8.8.8.8", "1.1.1.1"]);
+
+  mongoose
+    .connect(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 5000 })
+    .then(() => console.log("Connected to MongoDB"))
+    .catch((error) => console.error("MongoDB connection failed:", error.message));
+} else {
+  console.log("MONGODB_URI is not set, history is disabled");
+}
 
 app.listen(PORT, () => {
   console.log(`Server started on http://localhost:${PORT}`);

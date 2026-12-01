@@ -1,3 +1,5 @@
+import SpeechControls from "./SpeechControls";
+
 const STYLES = {
   Safe: { box: "bg-green-50 border-green-700", badge: "bg-green-700", icon: "✓" },
   Suspicious: { box: "bg-amber-50 border-amber-700", badge: "bg-amber-800", icon: "!" },
@@ -21,6 +23,8 @@ function ResultCard({ result, language, t }) {
           {t.labels[result.classification]}
         </p>
       </div>
+
+      <SpeechControls key={language} result={result} language={language} t={t} />
 
       <h2 className="text-xl font-semibold mt-6 mb-2">{t.why}</h2>
       {result.reasons.length === 0 ? (

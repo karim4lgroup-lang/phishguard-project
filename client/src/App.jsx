@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import ResultCard from "./components/ResultCard";
+import History from "./components/History";
 import translations from "./translations";
 
 function App() {
   const [language, setLanguage] = useState("en");
+  const [view, setView] = useState("analyze");
   const [emailText, setEmailText] = useState("");
   const [file, setFile] = useState(null);
   const [result, setResult] = useState(null);
@@ -44,10 +46,7 @@ function App() {
       if (file) {
         const formData = new FormData();
         formData.append("emailFile", file);
-        response = await fetch("/api/analyze-file", {
-          method: "POST",
-          body: formData,
-        });
+        response = await fetch("/api/analyze-file", { method: "POST", body: formData });
       } else {
         response = await fetch("/api/analyze", {
           method: "POST",
@@ -63,12 +62,17 @@ function App() {
       } else {
         setResult(data);
       }
-    } catch (err) {
+    } catch {
       setError("server");
     } finally {
       setLoading(false);
     }
   }
+
+  const tabClass = (name) =>
+    `px-4 py-2 text-lg font-semibold rounded-lg border-2 focus:outline-none focus:ring-4 focus:ring-blue-300 ${
+      view === name ? "bg-blue-700 text-white border-blue-700" : "bg-white border-slate-600 hover:bg-slate-100"
+    }`;
 
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 p-6">
@@ -84,65 +88,79 @@ function App() {
           </button>
         </div>
 
-        <p className="text-lg mb-6">{t.intro}</p>
+        <nav className="flex gap-3 my-4">
+          <button onClick={() => setView("analyze")} aria-pressed={view === "analyze"} className={tabClass("analyze")}>
+            {t.tabAnalyze}
+          </button>
+          <button onClick={() => setView("history")} aria-pressed={view === "history"} className={tabClass("history")}>
+            {t.tabHistory}
+          </button>
+        </nav>
 
-        <label htmlFor="email-input" className="block text-lg font-semibold mb-2">
-          {t.emailLabel}
-        </label>
-        <textarea
-          id="email-input"
-          value={emailText}
-          onChange={(e) => setEmailText(e.target.value)}
-          rows={8}
-          dir="auto"
-          placeholder={t.placeholder}
-          className="w-full p-4 text-base bg-white border-2 border-slate-400 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-700"
-        />
+        {view === "history" ? (
+          <History language={language} t={t} />
+        ) : (
+          <>
+            <p className="text-lg mb-2">{t.intro}</p>
+            <p className="mb-6 p-3 bg-blue-50 border-2 border-blue-700 rounded-lg text-base">{t.privacyNote}</p>
 
-        <div className="mt-4">
-          <label htmlFor="file-input" className="block text-lg font-semibold mb-2">
-            {t.fileLabel}
-          </label>
-          <input
-            id="file-input"
-            ref={fileInputRef}
-            type="file"
-            accept=".eml"
-            onChange={(e) => setFile(e.target.files[0] || null)}
-            className="block text-base file:me-4 file:px-4 file:py-2 file:rounded-lg file:border-2 file:border-slate-500 file:bg-white file:font-semibold hover:file:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-300 rounded-lg"
-          />
-          {file && (
-            <p className="mt-2 text-base">
-              {t.selected} <strong dir="ltr">{file.name}</strong>. {t.fileNote}{" "}
-              <button
-                onClick={removeFile}
-                className="underline text-blue-800 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-300 rounded"
-              >
-                {t.removeFile}
-              </button>
-            </p>
-          )}
-        </div>
+            <label htmlFor="email-input" className="block text-lg font-semibold mb-2">
+              {t.emailLabel}
+            </label>
+            <textarea
+              id="email-input"
+              value={emailText}
+              onChange={(e) => setEmailText(e.target.value)}
+              rows={8}
+              dir="auto"
+              placeholder={t.placeholder}
+              className="w-full p-4 text-base bg-white border-2 border-slate-400 rounded-lg focus:outline-none focus:ring-4 focus:ring-blue-300 focus:border-blue-700"
+            />
 
-        <button
-          onClick={handleAnalyze}
-          disabled={loading}
-          className="mt-6 px-6 py-3 text-lg font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 disabled:bg-slate-500"
-        >
-          {loading ? t.analyzing : t.analyze}
-        </button>
+            <div className="mt-4">
+              <label htmlFor="file-input" className="block text-lg font-semibold mb-2">
+                {t.fileLabel}
+              </label>
+              <input
+                id="file-input"
+                ref={fileInputRef}
+                type="file"
+                accept=".eml"
+                onChange={(e) => setFile(e.target.files[0] || null)}
+                className="block text-base file:me-4 file:px-4 file:py-2 file:rounded-lg file:border-2 file:border-slate-500 file:bg-white file:font-semibold hover:file:bg-slate-100 focus:outline-none focus:ring-4 focus:ring-blue-300 rounded-lg"
+              />
+              {file && (
+                <p className="mt-2 text-base">
+                  {t.selected} <strong dir="ltr">{file.name}</strong>. {t.fileNote}{" "}
+                  <button
+                    onClick={removeFile}
+                    className="underline text-blue-800 font-semibold focus:outline-none focus:ring-4 focus:ring-blue-300 rounded"
+                  >
+                    {t.removeFile}
+                  </button>
+                </p>
+              )}
+            </div>
 
-        <div aria-live="polite" className="mt-6">
-          {error && (
-            <p className="p-4 bg-red-100 border-2 border-red-700 text-red-900 rounded-lg">
-              {t.errors[error]}
-            </p>
-          )}
-          {result && <ResultCard result={result} language={language} t={t} />}
-        </div>
+            <button
+              onClick={handleAnalyze}
+              disabled={loading}
+              className="mt-6 px-6 py-3 text-lg font-semibold text-white bg-blue-700 rounded-lg hover:bg-blue-800 focus:outline-none focus:ring-4 focus:ring-blue-300 disabled:bg-slate-500"
+            >
+              {loading ? t.analyzing : t.analyze}
+            </button>
+
+            <div aria-live="polite" className="mt-6">
+              {error && (
+                <p className="p-4 bg-red-100 border-2 border-red-700 text-red-900 rounded-lg">{t.errors[error]}</p>
+              )}
+              {result && <ResultCard result={result} language={language} t={t} />}
+            </div>
+          </>
+        )}
       </div>
     </main>
   );
 }
 
-export default App; 
+export default App;

@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "jest"
+    "test": "jest",
+    "evaluate": "node evaluation/evaluate.js --phishing datasets/phishing --legit datasets/legit --limit 500"
   },
   "keywords": [],
   "author": "",
@@ -14,10 +15,17 @@
     "dotenv": "^18.0.7",
     "express": "^5.2.1",
     "mailparser": "^3.9.32",
+    "mongoose": "^9.13.1",
     "multer": "^2.4.0"
   },
   "devDependencies": {
     "jest": "^30.5.2",
     "nodemon": "^3.1.14"
+  },
+  "jest": {
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "/datasets/"
+    ]
   }
 }
