@@ -9,7 +9,7 @@ const { classify, getRecommendations } = require("./riskScoring");
 const MODULES = {
   sender: (parsed) => analyzeSender(parsed.sender),
   text: (parsed) => analyzeText(parsed.subject, parsed.body),
-  url: (parsed) => analyzeUrls(parsed.urls),
+  url: (parsed) => analyzeUrls(parsed.urls, parsed.links),
   attachment: (parsed) => analyzeAttachments(parsed.attachments),
   safeBrowsing: (parsed) => checkSafeBrowsing(parsed.urls),
 };

@@ -1,6 +1,9 @@
-const { BRANDS } = require("./senderAnalysis");
+const { BRANDS, baseDomain } = require("./senderAnalysis");
 
 const SHORTENERS = ["bit.ly", "tinyurl.com", "goo.gl", "t.co", "ow.ly", "is.gd", "buff.ly", "cutt.ly", "rebrand.ly", "shorturl.at"];
+
+// Domain endings that security reports list among the most abused for phishing and spam.
+const RISKY_TLDS = ["xyz", "top", "best", "icu", "buzz", "click", "link", "rest", "monster", "cfd", "sbs", "cyou", "bond", "tk", "ml", "ga", "cf", "gq", "zip", "mov"];
 
 function getHostname(url) {
   try {
@@ -46,10 +49,14 @@ function checkBrand(hostname) {
   const name = labels.length >= 2 ? labels[labels.length - 2] : labels[0];
   const words = name.split("-");
 
+  // Short brand names are too close to normal words (adobe/adore), so only
+  // brands of 6+ letters are checked, and 2 changes are allowed only for long ones.
   for (const brand in BRANDS) {
+    if (brand.length < 6) continue;
+    const maxDistance = brand.length >= 7 ? 2 : 1;
     for (const word of words) {
       const distance = levenshtein(word, brand);
-      if (word.length >= 4 && distance >= 1 && distance <= 2) {
+      if (word.length >= 4 && distance >= 1 && distance <= maxDistance) {
         return { type: "typosquatting", brand, word };
       }
     }
@@ -58,10 +65,25 @@ function checkBrand(hostname) {
   return null;
 }
 
-function analyzeUrls(urls) {
+// A link whose visible text shows one website but which opens another.
+function findMismatchedLink(links) {
+  for (const link of links || []) {
+    const shown = (link.text || "").match(/(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})/i);
+    const target = getHostname(link.href);
+    if (!shown || !target || !/^https?:/i.test(link.href)) continue;
+    if (baseDomain(shown[1]) !== baseDomain(target)) {
+      return { shown: shown[1], target };
+    }
+  }
+  return null;
+}
+
+function analyzeUrls(urls, links = []) {
   const result = { points: 0, reasons: [] };
   const shortened = [];
   const ipBased = [];
+  const riskyEnding = [];
+  const international = [];
   let typosquat = null;
   let impersonation = null;
 
@@ -71,6 +93,8 @@ function analyzeUrls(urls) {
 
     if (SHORTENERS.includes(hostname.replace(/^www\./, ""))) shortened.push(url);
     if (isIpAddress(hostname)) ipBased.push(url);
+    if (RISKY_TLDS.includes(hostname.split(".").pop())) riskyEnding.push(hostname);
+    if (hostname.split(".").some((label) => label.startsWith("xn--"))) international.push(hostname);
 
     const brandCheck = checkBrand(hostname);
     if (brandCheck && brandCheck.type === "typosquatting" && !typosquat) typosquat = { url, ...brandCheck };
@@ -109,7 +133,34 @@ function analyzeUrls(urls) {
     });
   }
 
+  const mismatch = findMismatchedLink(links);
+  if (mismatch) {
+    result.points += 20;
+    result.reasons.push({
+      en: `A link shows the website "${mismatch.shown}" but actually opens "${mismatch.target}".`,
+      ar: `أحد الروابط يُظهر الموقع "${mismatch.shown}" لكنه في الحقيقة يفتح "${mismatch.target}".`,
+    });
+  }
+
+  if (riskyEnding.length > 0) {
+    const names = [...new Set(riskyEnding)].join(", ");
+    result.points += 10;
+    result.reasons.push({
+      en: `The email links to websites with an ending often used by scammers: ${names}.`,
+      ar: `الإيميل يحتوي على روابط لمواقع بامتداد يستخدمه المحتالون كثيرًا: ${names}.`,
+    });
+  }
+
+  if (international.length > 0) {
+    const names = [...new Set(international)].join(", ");
+    result.points += 15;
+    result.reasons.push({
+      en: `The email links to a website name written with international letters, which can imitate a known website: ${names}.`,
+      ar: `الإيميل يحتوي على رابط لموقع مكتوب بحروف دولية يمكن أن تقلّد موقعًا معروفًا: ${names}.`,
+    });
+  }
+
   return result;
 }
 
-module.exports = { analyzeUrls, levenshtein, checkBrand };
+module.exports = { analyzeUrls, levenshtein, checkBrand, findMismatchedLink };

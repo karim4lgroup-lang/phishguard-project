@@ -1,7 +1,10 @@
 // PhishGuard evaluation and ablation study.
 //
 // Usage (from the server folder):
-//   node evaluation/evaluate.js --phishing <folder> --legit <folder> [--limit 500] [--safe-browsing]
+//   node evaluation/evaluate.js --phishing <folder> --legit <folder> [--limit 500] [--legit-offset 0] [--safe-browsing]
+//
+// --legit-offset skips the first N legitimate emails, so a test run can use
+// different legitimate emails from the ones used while developing the rules.
 //
 // Each folder can hold single email files (.eml or no extension) and/or
 // mbox files that contain many emails (like the Nazario phishing corpus).
@@ -27,6 +30,7 @@ function readArgs() {
     phishing: get("--phishing"),
     legit: get("--legit"),
     limit: Number(get("--limit")) || Infinity,
+    legitOffset: Number(get("--legit-offset")) || 0,
     safeBrowsing: args.includes("--safe-browsing"),
   };
 }
@@ -50,10 +54,12 @@ function splitEmails(buffer) {
     .split(/\r?\n(?=From \S+.*\r?\n)/)
     .map((part) => part.replace(/^From .*\r?\n/, ""))
     .filter((part) => part.trim().length > 0)
+    // The first message of a Nazario mbox file is a mail-system placeholder, not an email.
+    .filter((part) => !/^Subject: DON'T DELETE THIS MESSAGE -- FOLDER INTERNAL DATA/m.test(part))
     .map((part) => Buffer.from(part, "latin1"));
 }
 
-function loadEmails(folder, label, limit) {
+function loadEmails(folder, label, limit, offset) {
   const emails = [];
   for (const file of listFiles(folder)) {
     const messages = splitEmails(fs.readFileSync(file));
@@ -61,9 +67,9 @@ function loadEmails(folder, label, limit) {
       const name = messages.length > 1 ? `${path.basename(file)}#${index + 1}` : path.basename(file);
       emails.push({ name, label, buffer });
     });
-    if (emails.length >= limit) break;
+    if (emails.length >= offset + limit) break;
   }
-  return emails.slice(0, limit);
+  return emails.slice(offset, offset + limit);
 }
 
 // ---------- scoring ----------
@@ -110,13 +116,13 @@ const HEADER = "| Configuration | Accuracy | Precision | Recall | F1 | False pos
 async function main() {
   const options = readArgs();
   if (!options.phishing || !options.legit) {
-    console.log("Usage: node evaluation/evaluate.js --phishing <folder> --legit <folder> [--limit 500] [--safe-browsing]");
+    console.log("Usage: node evaluation/evaluate.js --phishing <folder> --legit <folder> [--limit 500] [--legit-offset 0] [--safe-browsing]");
     process.exit(1);
   }
 
   const emails = [
-    ...loadEmails(options.phishing, "phishing", options.limit),
-    ...loadEmails(options.legit, "legit", options.limit),
+    ...loadEmails(options.phishing, "phishing", options.limit, 0),
+    ...loadEmails(options.legit, "legit", options.limit, options.legitOffset),
   ];
 
   const skip = options.safeBrowsing ? [] : ["safeBrowsing"];
@@ -144,6 +150,7 @@ async function main() {
   const lines = [];
   lines.push("# PhishGuard evaluation results", "");
   lines.push(`Date: ${new Date().toISOString().slice(0, 10)}`);
+  lines.push(`Folders: ${options.phishing} and ${options.legit} (legitimate offset ${options.legitOffset}, limit ${options.limit} each)`);
   lines.push(`Emails analysed: ${rows.length} (${phishingCount} phishing, ${legitCount} legitimate), ${unreadable} could not be read`);
   lines.push(`Modules: ${active.join(", ")}${options.safeBrowsing ? "" : " (Google Safe Browsing off)"}`, "");
 
