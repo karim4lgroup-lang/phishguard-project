@@ -106,6 +106,19 @@ if (process.env.MONGODB_URI) {
   console.log("MONGODB_URI is not set, history is disabled");
 }
 
+// In production (for example on Render) the server also shows the React page,
+// so the whole project works from one link. The page is built into client/dist.
+const clientDist = path.join(__dirname, "..", "client", "dist");
+app.use(express.static(clientDist));
+
+// Any other address that is not an API route gets the React page.
+app.use((req, res, next) => {
+  if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+  res.sendFile(path.join(clientDist, "index.html"), (error) => {
+    if (error) next();
+  });
+});
+
 app.listen(PORT, () => {
   console.log(`Server started on http://localhost:${PORT}`);
 });
