@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { getClientId } from "../clientId";
 
 const BADGE = {
   Safe: "bg-green-700",
@@ -13,7 +14,7 @@ function History({ language, t }) {
 
   // Load the saved analyses once, when the page opens.
   useEffect(() => {
-    fetch("/api/history")
+    fetch("/api/history", { headers: { "X-Client-Id": getClientId() } })
       .then((res) => {
         if (!res.ok) throw new Error("History failed");
         return res.json();

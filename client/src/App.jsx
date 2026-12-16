@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import ResultCard from "./components/ResultCard";
 import History from "./components/History";
 import translations from "./translations";
+import { getClientId } from "./clientId";
 
 function App() {
   const [language, setLanguage] = useState("en");
@@ -46,11 +47,15 @@ function App() {
       if (file) {
         const formData = new FormData();
         formData.append("emailFile", file);
-        response = await fetch("/api/analyze-file", { method: "POST", body: formData });
+        response = await fetch("/api/analyze-file", {
+          method: "POST",
+          headers: { "X-Client-Id": getClientId() },
+          body: formData,
+        });
       } else {
         response = await fetch("/api/analyze", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "X-Client-Id": getClientId() },
           body: JSON.stringify({ emailText }),
         });
       }

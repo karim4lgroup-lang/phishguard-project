@@ -22,9 +22,16 @@ function isDatabaseReady() {
   return mongoose.connection.readyState === 1;
 }
 
+// Reads the browser's random id from the request header.
+// Only letters, numbers and dashes are accepted, up to 64 characters.
+function getClientId(req) {
+  const id = req.get("X-Client-Id");
+  return id && /^[a-zA-Z0-9-]{8,64}$/.test(id) ? id : null;
+}
+
 // Saves only the result of an analysis, never the email itself.
 // If the database is down, the user still gets their result.
-async function saveAnalysis(result, inputType) {
+async function saveAnalysis(result, inputType, clientId) {
   if (!isDatabaseReady()) return;
 
   try {
@@ -35,6 +42,7 @@ async function saveAnalysis(result, inputType) {
       inputType: inputType,
       urlCount: result.parsed.urls.length,
       attachmentCount: result.parsed.attachments.length,
+      clientId: clientId,
     });
   } catch (error) {
     console.error("Could not save analysis:", error.message);
@@ -57,7 +65,7 @@ app.post("/api/analyze", async (req, res) => {
 
   const parsed = parseText(emailText);
   const result = await analyzeEmail(parsed);
-  await saveAnalysis(result, "text");
+  await saveAnalysis(result, "text", getClientId(req));
   res.json(result);
 });
 
@@ -73,7 +81,7 @@ app.post("/api/analyze-file", upload.single("emailFile"), async (req, res) => {
   try {
     const parsed = await parseEml(req.file.buffer);
     const result = await analyzeEmail(parsed);
-    await saveAnalysis(result, "file");
+    await saveAnalysis(result, "file", getClientId(req));
     res.json(result);
   } catch (error) {
     res.status(500).json({ error: "Could not read the email file" });
@@ -86,7 +94,10 @@ app.get("/api/history", async (req, res) => {
   }
 
   try {
-    const items = await Analysis.find().sort({ createdAt: -1 }).limit(50).lean();
+    const clientId = getClientId(req);
+    if (!clientId) return res.json([]);
+
+    const items = await Analysis.find({ clientId }).sort({ createdAt: -1 }).limit(50).lean();
     res.json(items);
   } catch (error) {
     res.status(500).json({ error: "Could not load history" });

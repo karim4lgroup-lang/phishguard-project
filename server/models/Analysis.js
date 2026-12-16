@@ -15,6 +15,9 @@ const analysisSchema = new mongoose.Schema(
     inputType: { type: String, enum: ["text", "file"], required: true },
     urlCount: Number,
     attachmentCount: Number,
+        // A random id made by the user's browser, so each browser sees only its own history.
+    // It does not say who the user is.
+    clientId: { type: String, index: true },
   },
   { timestamps: true }
 );
